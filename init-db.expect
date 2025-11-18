@@ -1,0 +1,54 @@
+#!/usr/bin/expect -f
+# init-db.expect
+# Automatizza l'inserimento della password per la prima inizializzazione.
+# - Argomento: password DB
+# - Avvia startBastillion.sh e risponde ai prompt tipici ("Enter password", "Re-enter", ecc.)
+# - Attende che la directory keydb non sia più vuota, poi termina.
+#
+# Nota: questo script è fatto per il primo avvio. Non deve essere eseguito se keydb già esiste.
+
+set timeout 300
+if {$argc < 1} {
+  puts "Usage: init-db.expect <DB_PASSWORD>"
+  exit 2
+}
+set pw [lindex $argv 0]
+
+# start the script in background so expect can interact
+spawn ./startBastillion.sh
+
+# loop di risposte: intercetta più varianti di prompt per la password
+expect {
+  -re "(?i)enter.*password" {
+    send "$pw\r"
+    exp_continue
+  }
+  -re "(?i)re-?enter.*password" {
+    send "$pw\r"
+    exp_continue
+  }
+  -re "(?i)confirm.*password" {
+    send "$pw\r"
+    exp_continue
+  }
+  eof {}
+  timeout {}
+}
+
+# attendiamo che la directory keydb venga popolata (fino a 300s)
+set waited 0
+while {$waited < 300} {
+  if {[file exists "jetty/bastillion/WEB-INF/classes/keydb"] && [llength [glob -nocomplain jetty/bastillion/WEB-INF/classes/keydb/*]] > 0} {
+    puts "keydb populated"
+    break
+  }
+  sleep 1
+  incr waited
+}
+
+# tentativo gentile di terminare il processo figlio (se ancora in esecuzione)
+if {[catch {exec kill -INT $spawn_id} err]} {
+  # ignore
+}
+sleep 1
+exit 0

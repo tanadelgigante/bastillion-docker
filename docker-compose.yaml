@@ -1,0 +1,22 @@
+services:
+  bastillion:
+    build: .
+    container_name: bastillion
+    # Non inserire password reale nel file committato: usa .env o secret in produzione.
+    environment:
+      - BAST_DB_PASSWORD=YourSecretDbPasswordHere
+    ports:
+      # host:container
+      # 8445 -> container 8443 (https internal, opzionale)
+      - "8445:8443"
+      # 8444 -> container 8081 (HTTP connector che abbiamo abilitato nell'entrypoint)
+      - "8444:8081"
+    volumes:
+      # Montiamo l'intera WEB-INF/classes sulla macchina host per:
+      # - permettere persistenza di keydb, bastillion.jceks, e altri file generati
+      # - permettere il ripristino dei file originali dalla snapshot /opt/orig_classes al primo avvio
+      - ./data:/opt/bastillion/jetty/bastillion/WEB-INF/classes
+      # directory per conservare le chiavi persistenti generate al primo avvio;
+      # se preferisci si può invece montare la stessa ./data e non usare questa riga.
+      #- ./keystore:/opt/bastillion/persisted_keys
+    restart: unless-stopped
